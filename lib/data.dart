@@ -124,6 +124,54 @@ Future<List<Video>> fetchTrendingVideos() async {
   }
 }
 
+// البحث عن فيديوهات باستخدام كلمة البحث
+Future<List<Video>> fetchVideosBySearch(String query) async {
+  try {
+    const String apiKey = 'AIzaSyDGX8shj0UhADKsbUrhQAomTkNVtQQgW9A';
+    final String encodedQuery = Uri.encodeComponent(query);
+    final String searchUrl =
+        'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=$encodedQuery&maxResults=15&key=$apiKey';
+
+    final searchResponse = await http.get(Uri.parse(searchUrl));
+
+    if (searchResponse.statusCode != 200) {
+      throw Exception('Failed to search: ${searchResponse.statusCode}');
+    }
+
+    final searchData = json.decode(searchResponse.body);
+    final List searchItems = searchData['items'] ?? [];
+
+    if (searchItems.isEmpty) return [];
+
+    // جلب videoIds لاستخدامها في طلب التفاصيل
+    final videoIds =
+        searchItems.map((item) => item['id']['videoId'] as String).join(',');
+
+    final String detailsUrl =
+        'https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=$videoIds&key=$apiKey';
+
+    final detailsResponse = await http.get(Uri.parse(detailsUrl));
+
+    if (detailsResponse.statusCode != 200) {
+      throw Exception('Failed to fetch details: ${detailsResponse.statusCode}');
+    }
+
+    final detailsData = json.decode(detailsResponse.body);
+    final List detailsItems = detailsData['items'] ?? [];
+
+    final List<Future<Video>> videoFutures = detailsItems.map((item) async {
+      final channelId = item['snippet']['channelId'] ?? '';
+      final subscribers = await fetchSubscribers(channelId);
+      return Video.fromJson(item, subscribers);
+    }).toList();
+
+    return Future.wait(videoFutures);
+  } catch (e) {
+    debugPrint('Error searching videos: $e');
+    return [];
+  }
+}
+
 // تحويل مدة الفيديو
 String parseDuration(String duration) {
   final regex = RegExp(r'PT(\d+H)?(\d+M)?(\d+S)?');
