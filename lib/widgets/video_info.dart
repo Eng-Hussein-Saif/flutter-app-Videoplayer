@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use, unused_element_parameter
 import 'package:flutter/material.dart';
 import 'package:husseintube/widgets/download_screen.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -51,10 +52,7 @@ class VideoInfo extends StatelessWidget {
 class _ActionsRow extends StatelessWidget {
   final Video video;
 
-  const _ActionsRow({
-    super.key,
-    required this.video,
-  });
+  const _ActionsRow({required this.video});
 
   @override
   Widget build(BuildContext context) {
@@ -101,10 +99,7 @@ class _ActionsRow extends StatelessWidget {
 class _AuthorInfo extends StatelessWidget {
   final User user;
 
-  const _AuthorInfo({
-    super.key,
-    required this.user,
-  });
+  const _AuthorInfo({required this.user});
 
   @override
   Widget build(BuildContext context) {

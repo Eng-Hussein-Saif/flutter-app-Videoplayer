@@ -27,6 +27,7 @@ class VideoCard extends StatelessWidget {
       builder: (context, ref, _) {
         return GestureDetector(
           onTap: () {
+            // ─── إنشاء YoutubePlayerController مع إعدادات مُحسَّنة ────
             final youtubeController = YoutubePlayerController(
               initialVideoId: video.id,
               flags: const YoutubePlayerFlags(
@@ -35,19 +36,32 @@ class VideoCard extends StatelessWidget {
                 enableCaption: false,
                 forceHD: false,
                 loop: false,
-                useHybridComposition: true,
-                showLiveFullscreenButton: true,
+                // إصلاح: تعطيل hybridComposition لتفادي بطء التحميل
+                useHybridComposition: false,
+                showLiveFullscreenButton: false,
+                // إصلاح: تحديد دقة جيدة للتحميل السريع
+                isLive: false,
               ),
             );
 
-            // تعيين الفيديو المحدد ليظهر في الـ Miniplayer
+            // ─── إيقاف أي controller سابق قبل تعيين الجديد ────────────
+            final previous = ref.read(selectedVideoProvider);
+            if (previous != null) {
+              try {
+                previous.youtubeController.pause();
+              } catch (_) {}
+            }
+
+            // ─── تعيين الفيديو المحدد مع قائمة الفيديوهات ذات الصلة ──
             ref.read(selectedVideoProvider.notifier).state = SelectedVideo(
               video: video,
               youtubeController: youtubeController,
+              // الفيديوهات ذات الصلة = باقي الفيديوهات في القائمة
+              relatedVideos:
+                  relatedVideos.where((v) => v.id != video.id).toList(),
             );
 
-            // إصلاح: فتح الـ Miniplayer بالحجم الكامل فقط بدلاً من
-            // استخدام Navigator.push معاً (كان يسبب تكرار في التنقل)
+            // ─── فتح الـ MiniPlayer بالحجم الكامل ──────────────────────
             ref
                 .read(miniPlayerControllerProvider)
                 .animateToHeight(state: PanelState.MAX);
@@ -56,6 +70,7 @@ class VideoCard extends StatelessWidget {
           },
           child: Column(
             children: [
+              // ─── الصورة المصغّرة مع مدة الفيديو ───────────────────
               Stack(
                 children: [
                   Padding(
@@ -79,69 +94,81 @@ class VideoCard extends StatelessWidget {
                     bottom: 8.0,
                     right: hasPadding ? 20.0 : 8.0,
                     child: Container(
-                      padding: const EdgeInsets.all(4.0),
-                      color: Colors.black87,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6.0, vertical: 2.0),
+                      decoration: BoxDecoration(
+                        color: Colors.black87,
+                        borderRadius: BorderRadius.circular(3.0),
+                      ),
                       child: Text(
                         video.duration,
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall!
-                            .copyWith(color: Colors.white),
+                            .copyWith(color: Colors.white, fontSize: 12.0),
                       ),
                     ),
                   ),
                 ],
               ),
+              // ─── معلومات الفيديو ────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.all(12.0),
                 child: Row(
                   textDirection: TextDirection.rtl,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // صورة القناة
                     GestureDetector(
-                      onTap: () => debugPrint('Navigate to profile'),
+                      onTap: () {},
                       child: CircleAvatar(
+                        radius: 20,
                         foregroundImage:
-                        NetworkImage(video.author.profileImageUrl),
+                            NetworkImage(video.author.profileImageUrl),
                         onForegroundImageError: (_, __) {},
-                        child: const Icon(Icons.person),
+                        child: const Icon(Icons.person, size: 18),
                       ),
                     ),
                     const SizedBox(width: 8.0),
+                    // عنوان + معلومات
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(
-                            child: Text(
-                              video.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall!
-                                  .copyWith(fontSize: 15.0),
-                            ),
+                          Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall!
+                                .copyWith(
+                                    fontSize: 14.0,
+                                    fontWeight: FontWeight.w500),
                           ),
-                          Flexible(
-                            child: Text(
-                              '${video.author.username}  •  ${video.viewCount} مشاهدة  •  ${timeago.format(video.timestamp, locale: 'ar')}',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall!
-                                  .copyWith(fontSize: 14.0),
-                            ),
+                          const SizedBox(height: 4.0),
+                          Text(
+                            '${video.author.username}  •  ${video.viewCount} مشاهدة  •  '
+                            '${timeago.format(video.timestamp, locale: 'ar')}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall!
+                                .copyWith(
+                                    fontSize: 12.0, color: Colors.grey[400]),
                           ),
                         ],
                       ),
                     ),
+                    // زر الخيارات
                     GestureDetector(
-                      onTap: () => debugPrint('More options tapped'),
-                      child: const Icon(Icons.more_vert, size: 20.0),
+                      onTap: () {},
+                      child: const Icon(Icons.more_vert,
+                          size: 20.0, color: Colors.grey),
                     ),
                   ],
                 ),
