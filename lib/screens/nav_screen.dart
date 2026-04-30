@@ -21,8 +21,8 @@ class SelectedVideo {
 final selectedVideoProvider = StateProvider<SelectedVideo?>((ref) => null);
 
 final miniPlayerControllerProvider =
-    StateProvider.autoDispose<MiniplayerController>(
-  (ref) => MiniplayerController(),
+StateProvider.autoDispose<MiniplayerController>(
+      (ref) => MiniplayerController(),
 );
 
 class NavScreen extends ConsumerStatefulWidget {
@@ -35,7 +35,7 @@ class NavScreen extends ConsumerStatefulWidget {
 class _NavScreenState extends ConsumerState<NavScreen> {
   static const double _playerMinHeight = 60.0;
 
-  int _selectedIndex = 4;
+  int _selectedIndex = 4; // الصفحة الرئيسية (Home)
 
   final _screens = [
     const Scaffold(body: Center(child: Text('Explore'))),
@@ -55,12 +55,12 @@ class _NavScreenState extends ConsumerState<NavScreen> {
         children: _screens
             .asMap()
             .map((i, screen) => MapEntry(
-                  i,
-                  Offstage(
-                    offstage: _selectedIndex != i,
-                    child: screen,
-                  ),
-                ))
+          i,
+          Offstage(
+            offstage: _selectedIndex != i,
+            child: screen,
+          ),
+        ))
             .values
             .toList()
           ..add(
@@ -119,7 +119,7 @@ class _NavScreenState extends ConsumerState<NavScreen> {
                             icon: const Icon(Icons.close, color: Colors.white),
                             onPressed: () {
                               ref.read(selectedVideoProvider.notifier).state =
-                                  null;
+                              null;
                             },
                           ),
                         ],
@@ -140,7 +140,7 @@ class _NavScreenState extends ConsumerState<NavScreen> {
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
-        onTap: (i) => setState(() => _selectedIndex = 4),
+        onTap: (i) => setState(() => _selectedIndex = i),
         selectedFontSize: 10.0,
         unselectedFontSize: 10.0,
         items: const [
@@ -174,5 +174,3 @@ class _NavScreenState extends ConsumerState<NavScreen> {
     );
   }
 }
-
-
