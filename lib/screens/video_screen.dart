@@ -10,13 +10,13 @@ import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 class VideoScreen extends ConsumerStatefulWidget {
   final Video video;
   final YoutubePlayerController youtubeController;
-  final List<Video> relatedVideos; // قائمة الفيديوهات المناسبة
+  final List<Video> relatedVideos;
 
   const VideoScreen({
     super.key,
     required this.video,
     required this.youtubeController,
-    required this.relatedVideos, // تمرير الفيديوهات هنا
+    required this.relatedVideos,
   });
 
   @override
@@ -32,44 +32,45 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-
     widget.youtubeController.addListener(_updateVideoProgress);
 
-    // الحصول على مستوى الصوت الحالي
+    // الحصول على مستوى الصوت الحالي عند بدء التشغيل
     FlutterVolumeController.getVolume().then((volume) {
-      setState(() {
-        _currentVolume = volume!;
-      });
+      if (mounted && volume != null) {
+        setState(() {
+          _currentVolume = volume.clamp(0.0, 1.0);
+        });
+      }
     });
   }
 
   @override
   void dispose() {
     _scrollController?.dispose();
-
     // إزالة المستمع لتجنب استدعاء setState بعد التخلص من العنصر
     widget.youtubeController.removeListener(_updateVideoProgress);
-
     super.dispose();
   }
 
   void _updateVideoProgress() {
     if (!mounted) return;
-
     final position = widget.youtubeController.value.position.inSeconds;
-    final duration = widget.youtubeController.value.metaData.duration.inSeconds;
+    final duration =
+        widget.youtubeController.value.metaData.duration.inSeconds;
 
-    setState(() {
-      _videoProgress = (position / duration).clamp(0.0, 1.0);
-    });
+    if (duration > 0) {
+      setState(() {
+        _videoProgress = (position / duration).clamp(0.0, 1.0);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      // إصلاح: استخدام ref.read بدون .state (deprecated في Riverpod 2.x)
       onTap: () => ref
-          .read(miniPlayerControllerProvider.state)
-          .state
+          .read(miniPlayerControllerProvider)
           .animateToHeight(state: PanelState.MAX),
       child: Scaffold(
         body: Container(
@@ -88,33 +89,41 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                             controller: widget.youtubeController,
                             showVideoProgressIndicator: true,
                             onReady: () {
-                              print('Player is ready');
+                              debugPrint('Player is ready');
                             },
                             onEnded: (metaData) {
-                              print('Video has ended');
+                              debugPrint('Video has ended');
                             },
                           ),
-                          IconButton(
-                            iconSize: 40.0,
-                            icon: const Icon(Icons.keyboard_arrow_down,
-                                color: Colors.yellow),
-                            onPressed: () {
-                              ref
-                                  .read(miniPlayerControllerProvider.state)
-                                  .state
-                                  .animateToHeight(state: PanelState.MIN);
-                            },
+                          // زر التصغير إلى Mini Player
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            child: IconButton(
+                              iconSize: 40.0,
+                              icon: const Icon(Icons.keyboard_arrow_down,
+                                  color: Colors.yellow),
+                              onPressed: () {
+                                // إصلاح: استخدام ref.read بدون .state
+                                ref
+                                    .read(miniPlayerControllerProvider)
+                                    .animateToHeight(state: PanelState.MIN);
+                              },
+                            ),
                           ),
                         ],
                       ),
+                      // شريط تقدم الفيديو
                       LinearProgressIndicator(
                         value: _videoProgress,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
-                        backgroundColor: Colors.grey.shade300,
+                        valueColor:
+                        const AlwaysStoppedAnimation<Color>(Colors.red),
+                        backgroundColor: Colors.grey.shade800,
                       ),
-                      // شريط التحكم في الصوت
+                      // شريط التحكم في الصوت (ميزة Volume Master)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        padding:
+                        const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                         child: Row(
                           children: [
                             const Icon(Icons.volume_up, color: Colors.white),
@@ -122,20 +131,22 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                               child: Slider(
                                 value: _currentVolume,
                                 min: 0.0,
-                                max: 6.0,
-                                divisions: 60,
+                                // إصلاح: max يجب أن يكون 1.0 وليس 6.0
+                                max: 1.0,
+                                divisions: 20,
+                                activeColor: Colors.red,
                                 onChanged: (value) {
                                   setState(() {
                                     _currentVolume = value;
                                   });
-                                  FlutterVolumeController.setVolume(
-                                      value / 6.0);
+                                  // إصلاح: تمرير القيمة مباشرة (0.0 - 1.0)
+                                  FlutterVolumeController.setVolume(value);
                                 },
                               ),
                             ),
                             Text(
-                              '${(_currentVolume * 100).toInt()}%',
-                              style: TextStyle(color: Colors.white),
+                              '${(_currentVolume * 100).round()}%',
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ],
                         ),
@@ -145,15 +156,16 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                   ),
                 ),
               ),
+              // قائمة الفيديوهات ذات الصلة
               SliverList(
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+                      (context, index) {
                     final video = widget.relatedVideos[index];
                     return VideoCard(
                       video: video,
                       hasPadding: true,
                       relatedVideos: widget.relatedVideos,
-                      onTap: () => _scrollController!.animateTo(
+                      onTap: () => _scrollController?.animateTo(
                         0,
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeIn,
@@ -170,6 +182,3 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
     );
   }
 }
-
-
-
