@@ -1,4 +1,4 @@
-// ignore_for_file: unused_element, avoid_print
+// ignore_for_file: unused_element
 
 import 'package:flutter/material.dart';
 import 'package:husseintube/widgets/download_screen.dart';
@@ -21,8 +21,8 @@ class VideoInfo extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end, // النصوص تبدأ من اليمين
-        textDirection: TextDirection.rtl, // النصوص تظهر باتجاه عربي
+        crossAxisAlignment: CrossAxisAlignment.end,
+        textDirection: TextDirection.rtl,
         children: [
           Text(
             video.title,
@@ -70,8 +70,8 @@ class _ActionsRow extends StatelessWidget {
             context, Icons.thumb_down_outlined, video.dislikes, () {}),
         _buildActionButton(context, Icons.reply_outlined, 'مشاركة', () {}),
         _buildActionButton(context, Icons.download_outlined, 'تنزيل', () {
-          // downloadVideo(video.id);
-          showDownloadDialog(context);
+          // تمرير videoId الصحيح إلى نافذة التنزيل
+          showDownloadDialog(context, video.id);
         }),
         _buildActionButton(context, Icons.library_add_outlined, 'حفظ', () {}),
       ],
@@ -110,13 +110,12 @@ class _AuthorInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // معالجة مشكلة عدد المشتركين: استبدال "N/A" بقيمة افتراضية
     final subscriberCount = user.subscribers != 'N/A'
         ? '${user.subscribers} مشترك'
         : 'عدد غير متوفر';
 
     return GestureDetector(
-      onTap: () => print('Navigate to profile'),
+      onTap: () => debugPrint('Navigate to profile'),
       child: Row(
         textDirection: TextDirection.rtl,
         children: [
@@ -172,68 +171,68 @@ class _AuthorInfo extends StatelessWidget {
   }
 }
 
-void showDownloadDialog(BuildContext context) {
-  String selectedQuality = '720p'; // الجودة الافتراضية
-  String downloadPath = ''; // المسار الافتراضي
+/// نافذة إعدادات التنزيل - تستقبل الآن [videoId] الصحيح
+void showDownloadDialog(BuildContext context, String videoId) {
+  String selectedQuality = '720p';
 
   showDialog(
     context: context,
     builder: (BuildContext context) {
-      return AlertDialog(
-        title: Text('إعدادات التنزيل'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('اختر جودة التنزيل:'),
-            Column(
-              children: ['360p', '480p', '720p', '1080p']
-                  .map(
-                    (quality) => RadioListTile<String>(
-                      title: Text(quality),
-                      value: quality,
-                      groupValue: selectedQuality,
-                      onChanged: (value) {
-                        if (value != null) {
-                          selectedQuality = value;
-                        }
-                        Navigator.of(context).pop();
-                        showDownloadDialog(context);
-                      },
+      // استخدام StatefulBuilder لتحديث الحالة داخل الـ Dialog
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('إعدادات التنزيل'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('اختر جودة التنزيل:'),
+                Column(
+                  children: ['360p', '480p', '720p', '1080p']
+                      .map(
+                        (quality) => RadioListTile<String>(
+                          title: Text(quality),
+                          value: quality,
+                          groupValue: selectedQuality,
+                          onChanged: (value) {
+                            if (value != null) {
+                              setDialogState(() {
+                                selectedQuality = value;
+                              });
+                            }
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                child: const Text('إلغاء'),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                },
+              ),
+              ElevatedButton(
+                child: const Text('تنزيل'),
+                onPressed: () {
+                  // استدعاء دالة التنزيل مع videoId والجودة المختارة
+                  downloadVideo(videoId, quality: selectedQuality);
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          'جارٍ تنزيل الفيديو بجودة $selectedQuality...'),
+                      backgroundColor: Colors.green,
                     ),
-                  )
-                  .toList(),
-            ),
-            Divider(),
-            ListTile(
-              title: Text('اختر مسار التنزيل:'),
-              subtitle: Text(
-                  downloadPath.isEmpty ? 'لم يتم تحديد المسار' : downloadPath),
-              trailing: Icon(Icons.folder_open),
-              onTap: () async {
-                // هنا يمكن استدعاء مكتبة لتحديد المسار
-                downloadPath = '/example/path'; // مسار افتراضي تجريبي
-                Navigator.of(context).pop();
-                showDownloadDialog(context);
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: Text('إلغاء'),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          ElevatedButton(
-            child: Text('تنزيل'),
-            onPressed: () {
-              // استدعاء دالة التنزيل مع الجودة والمسار المحددين
-              downloadVideo(selectedQuality);
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
       );
     },
   );

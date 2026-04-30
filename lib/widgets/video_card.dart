@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:husseintube/data.dart';
-import 'package:husseintube/screens/video_screen.dart';
 import 'package:miniplayer/miniplayer.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
@@ -12,15 +11,15 @@ class VideoCard extends StatelessWidget {
   final Video video;
   final bool hasPadding;
   final VoidCallback? onTap;
-  final List<Video> relatedVideos; // قائمة الفيديوهات المناسبة
+  final List<Video> relatedVideos;
 
   const VideoCard({
-    Key? key,
+    super.key,
     required this.video,
     this.hasPadding = false,
     this.onTap,
-    required this.relatedVideos, // تمرير الفيديوهات هنا
-  }) : super(key: key);
+    required this.relatedVideos,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,33 +32,25 @@ class VideoCard extends StatelessWidget {
               flags: const YoutubePlayerFlags(
                 autoPlay: true,
                 mute: false,
-                enableCaption: false, // تعطيل الترجمة
-                forceHD: false, // عدم إجبار الفيديو على دقة عالية جدًا
-                loop: false, // منع تكرار الفيديو
-                useHybridComposition: true, // تحسين الأداء على نظام Android
+                enableCaption: false,
+                forceHD: false,
+                loop: false,
+                useHybridComposition: true,
                 showLiveFullscreenButton: true,
               ),
             );
 
+            // تعيين الفيديو المحدد ليظهر في الـ Miniplayer
             ref.read(selectedVideoProvider.notifier).state = SelectedVideo(
               video: video,
               youtubeController: youtubeController,
             );
 
+            // إصلاح: فتح الـ Miniplayer بالحجم الكامل فقط بدلاً من
+            // استخدام Navigator.push معاً (كان يسبب تكرار في التنقل)
             ref
                 .read(miniPlayerControllerProvider)
                 .animateToHeight(state: PanelState.MAX);
-
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => VideoScreen(
-                  video: video,
-                  youtubeController: youtubeController,
-                  relatedVideos: relatedVideos, // تمرير الفيديوهات المناسبة
-                ),
-              ),
-            );
 
             if (onTap != null) onTap!();
           },
@@ -76,6 +67,12 @@ class VideoCard extends StatelessWidget {
                       height: 220.0,
                       width: double.infinity,
                       fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        height: 220.0,
+                        color: Colors.grey.shade800,
+                        child: const Icon(Icons.broken_image,
+                            color: Colors.white54, size: 48),
+                      ),
                     ),
                   ),
                   Positioned(
@@ -83,7 +80,7 @@ class VideoCard extends StatelessWidget {
                     right: hasPadding ? 20.0 : 8.0,
                     child: Container(
                       padding: const EdgeInsets.all(4.0),
-                      color: Colors.black,
+                      color: Colors.black87,
                       child: Text(
                         video.duration,
                         style: Theme.of(context)
@@ -103,10 +100,12 @@ class VideoCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     GestureDetector(
-                      onTap: () => print('Navigate to profile'),
+                      onTap: () => debugPrint('Navigate to profile'),
                       child: CircleAvatar(
                         foregroundImage:
                             NetworkImage(video.author.profileImageUrl),
+                        onForegroundImageError: (_, __) {},
+                        child: const Icon(Icons.person),
                       ),
                     ),
                     const SizedBox(width: 8.0),
@@ -128,7 +127,7 @@ class VideoCard extends StatelessWidget {
                           ),
                           Flexible(
                             child: Text(
-                              '${video.author.username.toString()}  •  ${video.viewCount} مشاهدة  • ${timeago.format(video.timestamp, locale: 'ar')}',
+                              '${video.author.username}  •  ${video.viewCount} مشاهدة  •  ${timeago.format(video.timestamp, locale: 'ar')}',
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context)
@@ -141,12 +140,12 @@ class VideoCard extends StatelessWidget {
                       ),
                     ),
                     GestureDetector(
-                      onTap: () => print('More options tapped'),
+                      onTap: () => debugPrint('More options tapped'),
                       child: const Icon(Icons.more_vert, size: 20.0),
                     ),
                   ],
                 ),
-              )
+              ),
             ],
           ),
         );

@@ -1,10 +1,12 @@
-// ignore_for_file: avoid_print
+// ignore_for_file: use_build_context_synchronously
 
+import 'package:flutter/material.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
-Future<void> downloadVideo(String videoId) async {
+/// تحميل الفيديو بجودة محددة باستخدام videoId
+Future<void> downloadVideo(String videoId, {String quality = '720p'}) async {
   final yt = YoutubeExplode();
 
   try {
@@ -13,13 +15,27 @@ Future<void> downloadVideo(String videoId) async {
 
     // جلب ملفات الصوت والفيديو
     final manifest = await yt.videos.streamsClient.getManifest(videoId);
-    final streamInfo = manifest.muxed.bestQuality;
 
-    // ignore: unnecessary_null_comparison
+    // اختيار الجودة المناسبة أو أفضل جودة متاحة
+    final muxedStreams = manifest.muxed;
+    MuxedStreamInfo? streamInfo;
+
+    // محاولة اختيار الجودة المطلوبة
+    try {
+      streamInfo = muxedStreams.firstWhere(
+        (s) => s.qualityLabel.contains(quality),
+      );
+    } catch (_) {
+      // إذا لم تتوفر الجودة المطلوبة نأخذ الأفضل المتاح
+      streamInfo = muxedStreams.bestQuality;
+    }
+
     if (streamInfo != null) {
       // الحصول على المسار لتخزين الفيديو
       final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/${video.title}.mp4';
+      // تنظيف اسم الملف من الأحرف غير المسموح بها
+      final safeTitle = video.title.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+      final filePath = '${directory.path}/$safeTitle.mp4';
 
       // فتح البث وتحميل الفيديو
       final fileStream = File(filePath).openWrite();
@@ -29,11 +45,12 @@ Future<void> downloadVideo(String videoId) async {
       await fileStream.flush();
       await fileStream.close();
 
-      // ignore:
-      print('Video downloaded to $filePath');
+      debugPrint('Video downloaded to $filePath');
+    } else {
+      debugPrint('No available stream for videoId: $videoId');
     }
   } catch (e) {
-    print('Failed to download video: $e');
+    debugPrint('Failed to download video: $e');
   } finally {
     yt.close();
   }

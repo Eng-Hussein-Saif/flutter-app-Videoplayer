@@ -35,7 +35,7 @@ class NavScreen extends ConsumerStatefulWidget {
 class _NavScreenState extends ConsumerState<NavScreen> {
   static const double _playerMinHeight = 60.0;
 
-  int _selectedIndex = 4;
+  int _selectedIndex = 4; // الصفحة الرئيسية (Home)
 
   final _screens = [
     const Scaffold(body: Center(child: Text('Explore'))),
@@ -140,7 +140,7 @@ class _NavScreenState extends ConsumerState<NavScreen> {
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
-        onTap: (i) => setState(() => _selectedIndex = 4),
+        onTap: (i) => setState(() => _selectedIndex = i),
         selectedFontSize: 10.0,
         unselectedFontSize: 10.0,
         items: const [
